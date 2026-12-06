@@ -1265,7 +1265,20 @@ const RENDER = { day: renderDay, notes: renderNotes, stock: renderStock, trades:
   cday: renderCommodityDay, contract: renderStock,
   yearly: renderYearly, table: (f, rows) => [table(rows, f.columns)] };
 // Pages that aren't one file: [title, render].
-const PAGES = { today: ['Today', renderToday], accounts: ['Paper accounts', renderAccounts] };
+// Every stock in the latest session, with the table's search, filters and sort.
+async function renderStocks() {
+  const days = manifest.files.filter(f => f.kind === 'day');
+  const file = days[days.length - 1];
+  if (!file) return [h('p', { class: 'muted' }, 'No sessions logged yet.')];
+  const prevFile = previousDay(file.path);
+  const prevRows = prevFile ? await load(prevFile.path) : null;
+  return [
+    h('p', { class: 'sub' }, `${file.rows.toLocaleString()} stocks from session `, h('a', { href: '#' + file.path }, file.title)),
+    scanTable(withChanges(await load(file.path), prevRows), prevRows ? [...file.columns, 'change'] : file.columns),
+  ];
+}
+
+const PAGES = { today: ['Today', renderToday], stocks: ['All stocks', renderStocks], accounts: ['Paper accounts', renderAccounts] };
 
 let showSeq = 0;  // a slower earlier render must not replace a newer page
 // body[data-shown] is set once a page is drawn: the PR screenshot script (site/screenshots.py) waits for it.
@@ -1327,7 +1340,8 @@ function buildNav() {
     const hit = [...targets].find(([v]) => v.toUpperCase() === want);
     if (hit) { location.hash = hit[1]; input.value = ''; }
   });
-  nav.append(input, list, h('a', { href: '#today', class: 'top-link' }, 'Today'));
+  nav.append(input, list, h('a', { href: '#today', class: 'top-link' }, 'Today'),
+    h('a', { href: '#stocks', class: 'top-link' }, 'All stocks'));
   for (const g of manifest.groups) {
     let files = byGroup(g);
     if (!files.length) continue;
