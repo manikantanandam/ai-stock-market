@@ -30,7 +30,7 @@ Kinds (`site.kind_of`): `day`, `notes`, `stock`, `cday`, `cnotes`, `cheadlines`,
 | `#today` (default) | `renderToday` | latest session tiles, changes vs previous session, BUY table, what the accounts did with the previous session's BUYs, paper accounts table + return chart, starred stocks | latest 2 day files, the previous session's decisions file, paper equity/positions/trades |
 | `#accounts` | `renderAccounts` | accounts vs hold, return chart, live vs backtest, open positions, closed trades, settings | paper files, latest `compare_*_stats.csv` |
 | `#journal/days/<date>.csv` | `renderDay` | tiles, sector and score charts, changes card, scan table (with each account's decision on every BUY), decisions card, LLM notes | that day + previous day, its notes, its decisions file |
-| `#journal/stocks/<SYM>.csv` | `renderStock` | price chart (BUYs; paper stops/targets/exits if held, else the journal's planned levels), scores, paper positions/trades, daily and fiscal tables, notes, logged sessions | its journal CSV, price/fundamental history, its summary JSON (~5 requests however long the journal gets) |
+| `#journal/stocks/<SYM>.csv` | `renderStock` | price chart (BUYs; paper stops/targets/exits if held, else the journal's planned levels), scores, paper positions/trades, daily and fiscal tables, notes, news (headlines from its journal reasons), logged sessions | its journal CSV, price/fundamental history, its summary JSON (~5 requests however long the journal gets) |
 | commodity day / contract | `renderCommodityDay` / `renderStock` | same idea for futures | |
 | reports | `renderTrades` / `renderSeries` / `renderYearly` / `table` | by kind | the file |
 

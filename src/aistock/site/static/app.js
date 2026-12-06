@@ -709,6 +709,21 @@ const HEADLINE_CELLS = {
     target: '_blank', rel: 'noopener' }, v),
 };
 
+// A stock's scored headlines from every logged session's news reasons, newest first, one row per title.
+// The journal keeps only the strongest few per session, and none when no strategy could reach BUY.
+function stockHeadlines(rows) {
+  const seen = new Map();
+  for (const r of rows) {
+    const [first, ...rest] = String(r.sentiment_reasons || '').split(' | ');
+    if (!NEWS_SUMMARY.test(first)) continue;
+    for (const text of rest) {
+      const m = text.match(HEADLINE);
+      if (m && !seen.has(m[3])) seen.set(m[3], { score: +m[1], published: m[2], title: m[3], source: m[4] || '', session: r.date });
+    }
+  }
+  return [...seen.values()].sort((a, b) => b.published.localeCompare(a.published));
+}
+
 function headlinesCard(rows) {
   return [h('h3', { class: 'section' }, `Headlines (${rows.length})`),
     h('p', { class: 'sub' }, 'Score = FinBERT positive − negative; weight halves every 3 days. ' +
@@ -964,6 +979,7 @@ async function renderStock(file, rows) {
   const notes = (summary.notes || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const paper = summary.paper_trades || [];
   const held = (summary.positions || []).map(p => positionRow(p.strategy, p));
+  const news = file.kind === 'stock' ? stockHeadlines(rows) : [];
   return [
     h('p', { class: 'sub' }, [last.name, last.sector || last.group, last.unit && 'INR per ' + last.unit].filter(Boolean).join(' · ')),
     fundamentalsWarning(last.sector),
@@ -979,6 +995,10 @@ async function renderStock(file, rows) {
     ...(history.length ? historyTables(history, years, last.sector) : []),
     notes.length ? (file.kind === 'stock' ? notesCard(notes, 'LLM notes', rows, stockEntries, stockHref, true)
       : notesCard(notes, 'LLM notes', rows, commodityEntries, contractHref, true)) : null,
+    file.kind === 'stock' && news.length ? card(`News (${news.length})`,
+      h('p', { class: 'sub' }, 'Scored headlines saved by the scans (strongest few per session, only when a strategy could reach BUY).'),
+      table(news, ['published', 'score', 'title', 'source', 'session'], { sort: 'published',
+        labels: { ...HEADLINE_LABELS, session: 'Seen in session' }, cells: HEADLINE_CELLS })) : null,
     card('Logged sessions', sessionsTable(file, rows, history)),
   ];
 }
