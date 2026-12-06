@@ -28,3 +28,4 @@ Superseding a decision: write a new record and set the old one's status to "Supe
 | [0017](0017-daily-alert.md) | Daily alert to Telegram, email and a GitHub issue | Accepted | 2026-11-26 |
 | [0018](0018-commodity-scan-after-ny-close.md) | Commodities scan after the New York close, in their own workflow | Accepted | 2026-11-27 |
 | [0019](0019-cloudflare-scan-trigger.md) | Scans are started on time by a Cloudflare Worker | Accepted | 2026-11-27 |
+| [0020](0020-sharded-daily-scan.md) | Daily scan in 20 parallel shards (news and notes for all) | Accepted | 2026-12-06 |

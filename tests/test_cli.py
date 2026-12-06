@@ -1,3 +1,5 @@
+import pytest
+import typer
 from typer.testing import CliRunner
 
 from aistock import cli
@@ -44,3 +46,11 @@ def test_compare_stats_has_one_row_per_strategy_and_segment():
     assert df.to_dict("records") == [
         {"strategy": "trend", "segment": "In-sample", "period": "2017-09 to 2023-12", "win_rate": 0.4, "avg_trade": 0.02},
         {"strategy": "trend", "segment": "Out-of-sample", "period": "2024-01 to 2026-11", "win_rate": 0.5, "avg_trade": 0.01}]
+
+
+def test_shards_cover_the_watchlist_once():
+    names = [f"S{i}" for i in range(503)]
+    slices = [cli._shard(names, f"{i}/20") for i in range(1, 21)]
+    assert [n for s in slices for n in s] == names and max(map(len, slices)) == 26
+    with pytest.raises(typer.BadParameter):
+        cli._shard(names, "21/20")

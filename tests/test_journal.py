@@ -87,3 +87,16 @@ def test_rows_keep_planned_levels_per_buy_strategy(tmp_journal):
     (row,) = read(tmp_journal / "days" / "2026-11-18.csv")
     assert (row["buys"], row["stops"], row["targets"]) == ("swing;trend", "90.0;85.0", "115.0;")
     assert sig("B", "2026-11-19").row()["stops"] == ""  # WATCH: no planned levels
+
+
+def test_merge_folds_shard_trees_into_the_journal(tmp_journal, tmp_path):
+    journal.record([sig("OLD", "2026-11-18")])
+    for name, symbols in (("s1", ["A", "OLD"]), ("s2", ["B"])):
+        shard = tmp_path / "shards" / name
+        journal.record([sig(s, "2026-11-18", buy=True) for s in symbols], root=shard)
+        journal.record_notes([(sig(symbols[0], "2026-11-18", buy=True), "swing", "why")], root=shard)
+    assert sum(journal.merge(t) for t in sorted((tmp_path / "shards").iterdir())) == 3
+    day = read(tmp_journal / "days" / "2026-11-18.csv")
+    assert sorted(r["symbol"] for r in day) == ["A", "B", "OLD"] and {r["action"] for r in day} == {"BUY"}
+    assert [r["date"] for r in read(tmp_journal / "stocks" / "B.csv")] == ["2026-11-18"]
+    assert sorted(r["symbol"] for r in read(tmp_journal / "notes" / "2026-11-18.csv")) == ["A", "B"]

@@ -1,0 +1,27 @@
+name: Start Ollama
+description: Install (cached), start and pull qwen2.5:3b on a CPU runner; a failure only means notes are skipped.
+runs:
+  using: composite
+  steps:
+    - name: Cache Ollama
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/ollama
+          ~/.ollama/models
+        key: ollama-v0.40.15-qwen2.5-3b
+
+    - name: Start Ollama
+      shell: bash
+      continue-on-error: true
+      run: |
+        if [ ! -x ~/ollama/bin/ollama ]; then
+          mkdir -p ~/ollama
+          curl -fsSL https://github.com/ollama/ollama/releases/download/v0.40.15/ollama-linux-amd64.tar.zst | tar --zstd -x -C ~/ollama
+          # GPU libraries are useless on CPU runners; drop them to keep the cache small
+          find ~/ollama/lib -maxdepth 2 -type d -name 'cuda*' -exec rm -rf {} +
+        fi
+        echo "$HOME/ollama/bin" >> "$GITHUB_PATH"
+        nohup ~/ollama/bin/ollama serve > ollama.log 2>&1 &
+        for i in $(seq 30); do curl -sf localhost:11434 >/dev/null && break; sleep 1; done
+        ~/ollama/bin/ollama pull qwen2.5:3b

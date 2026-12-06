@@ -68,9 +68,94 @@ jobs:
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
-  scan:
+  # Prices and fundamentals for all of NIFTY 500, downloaded once; the shards restore them instead of
+  # each hitting Yahoo for the sector and relative-strength filters.
+  prefetch:
     needs: gate
     if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # Fundamentals have a 7-day TTL; carry them between runs so ~500 Yahoo
+      # .info calls happen about once a week, not daily. A new key each run
+      # saves the refreshed files; restore-keys picks up the latest one.
+      - name: Cache fundamentals
+        uses: actions/cache@v4
+        with:
+          path: .cache/fundamentals
+          key: fundamentals-${{ github.run_id }}
+          restore-keys: fundamentals-
+
+      - run: uv sync --locked
+
+      - run: uv run aistock prefetch --watchlist nifty500
+
+      - name: Cache the run's data for the shards
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/prices
+            .cache/fundamentals
+          key: scan-data-${{ github.run_id }}-${{ github.run_attempt }}
+
+  # 20 slices of 25 stocks, in parallel: news for every stock and an LLM note for each BUY (Ollama on CPU,
+  # ~13s per note). Each uploads its own journal tree; the `scan` job merges them.
+  shard:
+    needs: [gate, prefetch]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Restore the run's data
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/prices
+            .cache/fundamentals
+          key: scan-data-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Cache FinBERT model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-prosusai-finbert
+
+      - run: uv sync --locked
+
+      # If Ollama fails to start, the scan logs a warning and skips notes.
+      - uses: ./.github/actions/ollama
+
+      - name: Scan slice
+        env:
+          NO_COLOR: "1"
+          COLUMNS: "120"
+        run: uv run aistock scan --watchlist nifty500 --shard ${{ matrix.shard }}/20 --out shard-out --top 25 --notes --notes-max 25
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard-out
+          if-no-files-found: warn
+
+  scan:
+    needs: [gate, shard]
+    # a failed slice only leaves its stocks out of the session (warned below); the rest is still worth keeping
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -86,51 +171,22 @@ jobs:
           path: ~/.cache/huggingface
           key: hf-prosusai-finbert
 
-      # Fundamentals have a 7-day TTL; carry them between runs so ~500 Yahoo
-      # .info calls happen about once a week, not daily. A new key each run
-      # saves the refreshed files; restore-keys picks up the latest one.
-      - name: Cache fundamentals
-        uses: actions/cache@v4
+      - run: uv sync --locked
+
+      - uses: ./.github/actions/ollama
+
+      - uses: actions/download-artifact@v4
         with:
-          path: .cache/fundamentals
-          key: fundamentals-${{ github.run_id }}
-          restore-keys: fundamentals-
+          pattern: shard-*
+          path: shards
 
-      - name: Install
-        run: uv sync --locked
-
-      # LLM notes on the alert card's BUYs (journal/notes/). Ollama runs on CPU here,
-      # ~13s per note (50 notes ~11 min); the binary and model (~2.5GB) are cached between runs.
-      # If Ollama fails to start, the scan logs a warning and skips notes.
-      - name: Cache Ollama
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/ollama
-            ~/.ollama/models
-          key: ollama-v0.40.15-qwen2.5-3b
-
-      - name: Start Ollama
-        continue-on-error: true
-        run: |
-          if [ ! -x ~/ollama/bin/ollama ]; then
-            mkdir -p ~/ollama
-            curl -fsSL https://github.com/ollama/ollama/releases/download/v0.40.15/ollama-linux-amd64.tar.zst | tar --zstd -x -C ~/ollama
-            # GPU libraries are useless on CPU runners; drop them to keep the cache small
-            find ~/ollama/lib -maxdepth 2 -type d -name 'cuda*' -exec rm -rf {} +
-          fi
-          echo "$HOME/ollama/bin" >> "$GITHUB_PATH"
-          nohup ~/ollama/bin/ollama serve > ollama.log 2>&1 &
-          for i in $(seq 30); do curl -sf localhost:11434 >/dev/null && break; sleep 1; done
-          ~/ollama/bin/ollama pull qwen2.5:3b
-
-      - name: Scan
+      - name: Merge slices into the journal
         env:
           NO_COLOR: "1"
-          COLUMNS: "120"
         run: |
-          uv run aistock scan --watchlist nifty500 --top 50 --notes --notes-max 25 | tee scan.txt
-          { echo '```'; cat scan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ "${{ needs.shard.result }}" = success ] || echo "::warning::Some scan slices failed; their stocks are missing from this session"
+          uv run aistock merge-shards shards | tee merge.txt
+          { echo '```'; cat merge.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # Notes for journaled sessions that have none (from before notes were
       # saved, or a day Ollama failed). A backfilled note takes ~30s on CI, so
@@ -145,7 +201,7 @@ jobs:
         run: uv run aistock backfill-notes --sessions 2 --notes-max 25
 
       # The Daily alert follows each card with the notes of the stocks it shows (new and strongest BUYs);
-      # the scan explains those same stocks, so this only fills ones it missed (~13 at most, ~30s each).
+      # the slices explain every BUY, so this only fills ones that were missed (~13 at most, ~30s each).
       - name: Notes for the alert card
         continue-on-error: true
         timeout-minutes: 15
