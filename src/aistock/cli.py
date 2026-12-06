@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -152,9 +153,16 @@ def scan(
     notes: bool = typer.Option(False, "--notes", help="Add a local-LLM (Ollama) note for each BUY on the alert card "
                                                      "(new and strongest BUYs; the top BUYs shown while live)"),
     notes_max: int = typer.Option(15, help="Most BUYs to explain with --notes (each takes ~30s on CPU)"),
+    shard: str = typer.Option("", help="I/N: scan only the I-th of N equal slices (1-based) with news for every stock "
+                                       "and a note for each of its BUYs; needs --out, merged later by merge-shards"),
+    out: Path = typer.Option(None, help="With --shard: journal tree to write instead of journal/"),
 ):
     """Run every strategy over a watchlist, list BUYs first, and log to journal/ (day and stock files)."""
     names = [x.strip().upper() for x in symbols.split(",") if x.strip()] or WATCHLISTS[watchlist]
+    if shard:
+        if out is None:
+            raise typer.BadParameter("--shard needs --out")
+        names, news = _shard(names, shard), "all"
     chosen = _strategy_list(strategy)
     if news == "auto":
         news = "all" if len(names) <= 60 else "candidates"
@@ -178,7 +186,8 @@ def scan(
         print("[red]No symbols could be evaluated[/red]")
         raise typer.Exit(1)
     # Mid-session bars are partial, so only completed sessions go in the journal
-    logged = f"logged to {journal.record(results)}" if phase != "live" else "not logged (started while the market was open)"
+    root = out if shard else None
+    logged = f"logged to {(journal.record(results, root=root) if shard else journal.record(results))}" if phase != "live" else "not logged (started while the market was open)"
     results.sort(key=lambda s: (len(s.buys), s.combined), reverse=True)
 
     table = Table(title=f"Scan: {len(results)} stocks, as of {results[0].as_of}")
@@ -200,16 +209,47 @@ def scan(
           f"news for {with_news}/{len(results)} · {logged}")
     if notes:
         picked = [s for s in results[:top] if s.buys]
-        if phase != "live":  # a logged session: explain the stocks its alert card shows (new and strongest BUYs)
+        if shard:  # every BUY of the slice: the merged journal then explains all of the session's BUYs
+            picked = [s for s in results if s.buys]
+        elif phase != "live":  # a logged session: explain the stocks its alert card shows (new and strongest BUYs)
             from aistock import alerts
 
             by_symbol = {s.symbol: s for s in results if s.buys}
             picked = [by_symbol[b.symbol] for b in alerts.summary().mentioned() if b.symbol in by_symbol]
         written = _print_notes([(s, s.buys[0]) for s in picked][:notes_max])
         if written and phase != "live":
-            journal.record_notes(written)
-            print(f"Notes logged to {journal.NOTES}")
+            journal.record_notes(written, root=root)
+            print(f"Notes logged to {(root or journal.ROOT) / 'notes'}")
     _print_skipped(failed)
+
+
+def _shard(names: list[str], spec: str) -> list[str]:
+    """The I-th of N contiguous slices (1-based, "3/20") of names."""
+    try:
+        i, n = (int(x) for x in spec.split("/"))
+    except ValueError:
+        raise typer.BadParameter("shard must look like 3/20")
+    if not 1 <= i <= n:
+        raise typer.BadParameter("shard I/N needs 1 <= I <= N")
+    size = -(-len(names) // n)
+    return names[(i - 1) * size:i * size]
+
+
+@app.command()
+def prefetch(watchlist: str = typer.Option("nifty500", help=f"One of: {', '.join(WATCHLISTS)}")):
+    """Download prices and fundamentals into .cache/ once, for sharded scans to restore."""
+    names = WATCHLISTS[watchlist]
+    prices.prefetch(names, years=2)
+    fundamentals.prefetch(names)
+    print(f"Cached {len(names)} stocks")
+
+
+@app.command("merge-shards")
+def merge_shards(directory: Path = typer.Argument(..., help="Folder of shard journal trees (one subfolder each)")):
+    """Fold the journals written by `scan --shard ... --out` into journal/."""
+    trees = sorted(p for p in directory.iterdir() if p.is_dir())
+    rows = sum(journal.merge(t) for t in trees)
+    print(f"Merged {rows} rows from {len(trees)} shards into {journal.ROOT}")
 
 
 @app.command("backfill-notes")

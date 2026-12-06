@@ -82,6 +82,20 @@ def record_headlines(signals: list, root: Path) -> None:
         merged.sort_values(["symbol", "published"], ascending=[True, False]).to_csv(path, index=False)
 
 
+def merge(src: Path) -> int:
+    """Fold a shard's journal (a `record(root=src)` tree: days/, stocks/, notes/) into the journal;
+    rows replace the same (session, symbol). Returns the rows merged from days/."""
+    merged = 0
+    for sub, dest, key in (("days", DAYS, "symbol"), ("stocks", STOCKS, "date"), ("notes", NOTES, "symbol")):
+        for path in sorted((src / sub).glob("*.csv")):
+            with path.open() as fh:
+                rows = list(csv.DictReader(fh))
+            if rows:
+                _upsert(dest / path.name, rows, key=key)
+                merged += len(rows) if sub == "days" else 0
+    return merged
+
+
 def load(**read_csv_kw) -> pd.DataFrame:
     """Every session's rows in date order (empty if nothing is logged yet)."""
     paths = sorted(DAYS.glob("*.csv"))
