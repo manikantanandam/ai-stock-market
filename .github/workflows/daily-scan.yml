@@ -57,7 +57,8 @@ jobs:
           while [ "$(date -d "$d" +%u)" -gt 5 ]; do d=$(date -d "$d -1 day" +%Y-%m-%d); done
           echo "expected=$d" >> "$GITHUB_OUTPUT"
           latest=$(ls journal/days | sort | tail -1 | cut -d. -f1)
-          open=$(gh pr list --state open --search "head:daily-scan/" --json number -q length)
+          # Only a PR for a session newer than main's journal blocks; one for a session main already has is stale.
+          open=$(gh pr list --state open --search "head:daily-scan/" --json title -q "[.[] | select((.title | sub(\"Daily scan \"; \"\")) > \"$latest\")] | length")
           run=true
           if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.gated }}" = true ]; then
             if [ "$latest" \> "$d" ] || [ "$latest" = "$d" ]; then
