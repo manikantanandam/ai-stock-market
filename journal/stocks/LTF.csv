@@ -12,3 +12,14 @@ date,symbol,name,sector,action,combined,technical,fundamental,sentiment,close,st
 2026-12-03,LTF,L&T Finance Limited,Financial Services,WATCH,-0.195,-0.6,0.35,,267.0,,,,,8.35,-0.2333,-0.1059,True,downtrend: price < SMA50 < SMA200 | MACD histogram negative,ROE 12.3% | Debt/Equity 4.23x (weak) | Revenue growth 31.4% (good) | Earnings growth 32.4% (good) | Net margin 33.2% (good) | P/E 20.3 (good),not fetched (no strategy can reach BUY),692784070656,20.278795,2.36733,0.12331,422.732,0.314,0.324,0.33196,52.586,0.97,,,
 2026-12-04,LTF,L&T Finance Limited,Financial Services,WATCH,-0.195,-0.6,0.35,,263.3,,,,,8.51,-0.2163,-0.115,True,downtrend: price < SMA50 < SMA200 | MACD histogram negative,ROE 12.3% | Debt/Equity 4.23x (weak) | Revenue growth 31.4% (good) | Earnings growth 32.4% (good) | Net margin 33.2% (good) | P/E 19.7 (good),not fetched (no strategy can reach BUY),659999686656,19.722845,2.2551303,0.12331,422.732,0.314,0.324,0.33196,52.586,1.03,,,
 2026-12-07,LTF,L&T Finance Limited,Financial Services,AVOID,-0.201,-0.6,0.35,-0.028,262.85,,,,,8.35,-0.2436,-0.1214,True,downtrend: price < SMA50 < SMA200 | MACD histogram negative,ROE 12.3% | Debt/Equity 4.23x (weak) | Revenue growth 31.4% (good) | Earnings growth 32.4% (good) | Net margin 33.2% (good) | P/E 19.7 (good),"12 headlines: 2 positive, 4 negative, 6 neutral | +0.80 2026-12-05 L&T Finance seeks approval for ₹2,00,000 crore borrowing limit (scanx.trade) | -0.82 2026-12-03 L&T Finance Share Price Falls 2.13%: Price Action, Valuation (Univest) | -0.37 2026-12-03 L&T Finance Number of Employees 2026 | Employee Count & Headcount Data (Revelio Labs) | -0.67 2026-11-28 L&T Finance CEO Jinesh Shah resigns, exit set for Jan 2027 (scanx.trade)",659999686656,19.722845,2.2551303,0.12331,422.732,0.314,0.324,0.33196,52.586,1.03,,,
+2026-12-09,LTF,L&T Finance Limited,Financial Services,WATCH,0.016,-0.2,0.35,0.054,269.1,,,,,8.23,-0.2294,-0.0946,True,MACD histogram negative,ROE 12.3% | Debt/Equity 4.23x (weak) | Revenue growth 31.4% (good) | Earnings growth 32.4% (good) | Net margin 33.2% (good) | P/E 19.7 (good),"25 headlines: 6 positive, 5 negative, 14 neutral | +0.80 2026-12-05 L&T Finance seeks approval for ₹2,00,000 crore borrowing limit (scanx.trade) | -0.83 2026-12-04 L&T Finance Share Price Fall Streak: Peer Comparison (Univest) | +0.75 2026-12-03 BEL, HAL, Apollo Micro Systems, other defence stocks rally up to 4%. Will they fire on all cylinders in 20 (The Economic Times) | +0.67 2026-12-03 Stock Of The Day 
+
+Buy BSE Futures:
+SL 3950 Tgt 4035, 4070, 4100
+Sebi approves launching of MSCI BSE India Index derivative contract 
+
+Buy Cyient Ltd:
+SL 1210 Tgt 1240, 1252, 1270
+Received a big order from Europe Telecom company  
+
+#StockOfTheDay #BSE #Cyient #StockMarket #BuyCall #TradingIdeas #ShareMarket #SEBI #MSCI (Facebook)",659999686656,19.722845,2.2551303,0.12331,422.732,0.314,0.324,0.33196,52.586,1.03,,,
