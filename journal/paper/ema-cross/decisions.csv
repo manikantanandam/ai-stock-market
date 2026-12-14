@@ -5,3 +5,5 @@ signal_date,entry_date,symbol,rank,outcome
 2026-12-07,2026-12-08,HCLTECH,1,entered
 2026-12-09,2026-12-10,M&M,1,entered
 2026-12-10,2026-12-11,FSL,1,no slot
+2026-12-11,2026-12-14,ASIANPAINT,2,no slot
+2026-12-11,2026-12-14,ITCHOTELS,1,entered
